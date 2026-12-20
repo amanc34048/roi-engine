@@ -1,0 +1,48 @@
+industry: insurance
+version: 1
+currency: USD
+description: Insurance claim processing (intake to settlement)
+
+outcome_values:
+  success: 70.0      
+  wrong: -250.0      
+  looped: -60.0      
+  errored: -30.0     
+  no_answer: -80.0   
+
+transaction_types:
+  claim_settlement:
+    outcome_values: { success: 110.0, wrong: -400.0 }
+  fraud_check:
+    outcome_values: { success: 150.0, wrong: -600.0 }
+  claim_intake:
+    outcome_values: { success: 30.0 }
+  document_verification:
+    outcome_values: { success: 45.0 }
+
+classification:
+  default: success
+  rules:
+    - outcome: errored
+      reason: core system error during processing
+      when:
+        - { field: system_error, op: "==", value: 1 }
+    - outcome: no_answer
+      reason: no decision recorded
+      when:
+        - { field: decision, op: "==", value: none }
+    - outcome: looped
+      reason: sent back for rework 2+ times
+      when:
+        - { field: rework_count, op: ">=", value: 2 }
+    - outcome: wrong
+      reason: decision overturned on review
+      when:
+        - { field: overturned_on_review, op: "==", value: 1 }
+
+cost_drivers:
+  infra:
+    - { name: document_ocr, field: pages_ocr, rate: 0.05 }
+    - { name: core_system_calls, field: system_calls, rate: 0.01 }
+  labour:
+    - { name: adjuster_time, field: adjuster_minutes, rate: 0.90 }   # $54/hour adjuster

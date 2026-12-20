@@ -1,0 +1,53 @@
+industry: chatbot
+version: 2
+currency: USD
+description: E-commerce support chatbot - stricter loop penalty, revised labour rate
+
+outcome_values:
+  success: 3.0
+  wrong: -5.0
+  looped: -15.0
+  errored: -3.0
+  no_answer: -4.0
+
+transaction_types:
+  add_to_cart:
+    outcome_values: { success: 6.0, wrong: -8.0 }
+  order_status:
+    outcome_values: { success: 1.5 }
+  return_request:
+    outcome_values: { success: 1.5, wrong: -12.0 }
+  product_question:
+    outcome_values: { success: 3.0 }
+
+classification:
+  default: success
+  rules:
+    - outcome: errored
+      reason: system returned 5xx error
+      when:
+        - { field: status_code, op: ">=", value: 500 }
+    - outcome: no_answer
+      reason: empty response sent to user
+      when:
+        - { field: response_length, op: "==", value: 0 }
+    - outcome: looped
+      reason: user repeated same question 3+ times
+      when:
+        - { field: repeat_count, op: ">=", value: 3 }
+    - outcome: looped
+      reason: 2 repeats and still needed a human
+      when:
+        - { field: repeat_count, op: ">=", value: 2 }
+        - { field: agent_minutes, op: ">", value: 0 }
+    - outcome: wrong
+      reason: user gave negative feedback
+      when:
+        - { field: user_feedback, op: "==", value: negative }
+
+cost_drivers:
+  infra:
+    - { name: llm_tokens, field: tokens, rate: 0.00001 }
+    - { name: api_calls, field: api_calls, rate: 0.002 }
+  labour:
+    - { name: agent_time, field: agent_minutes, rate: 0.60 }

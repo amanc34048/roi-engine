@@ -1,0 +1,52 @@
+# =============================================================
+#  HOSPITAL ADMINISTRATION  -  config version 1
+#  Teesri industry. Phir se naye columns, same engine.
+# =============================================================
+industry: hospital
+version: 1
+currency: USD
+description: Hospital front-office and billing operations
+
+outcome_values:
+  success: 15.0
+  wrong: -45.0       # galat billing / galat slot -> correction + patient trust loss
+  looped: -20.0      # patient ko baar baar call/visit karna pada
+  errored: -10.0
+  no_answer: -25.0   # request ka koi resolution nahi
+
+transaction_types:
+  insurance_preauth:
+    outcome_values: { success: 30.0, wrong: -120.0 }
+  billing:
+    outcome_values: { success: 12.0, wrong: -70.0 }
+  appointment_booking:
+    outcome_values: { success: 18.0 }
+  patient_registration:
+    outcome_values: { success: 8.0 }
+
+classification:
+  default: success
+  rules:
+    - outcome: errored
+      reason: HIS/EMR system error
+      when:
+        - { field: status_code, op: ">=", value: 500 }
+    - outcome: no_answer
+      reason: task left incomplete
+      when:
+        - { field: task_completed, op: "==", value: 0 }
+    - outcome: looped
+      reason: patient contacted 3+ times for same request
+      when:
+        - { field: patient_contacts, op: ">=", value: 3 }
+    - outcome: wrong
+      reason: correction needed afterwards
+      when:
+        - { field: correction_needed, op: "==", value: 1 }
+
+cost_drivers:
+  infra:
+    - { name: system_calls, field: system_calls, rate: 0.01 }
+    - { name: sms_notifications, field: sms_sent, rate: 0.02 }
+  labour:
+    - { name: staff_time, field: staff_minutes, rate: 0.40 }
